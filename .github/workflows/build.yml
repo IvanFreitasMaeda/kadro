@@ -68,3 +68,40 @@ jobs:
             src-tauri/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage
             src-tauri/target/${{ matrix.target }}/release/bundle/deb/*.deb
             src-tauri/target/${{ matrix.target }}/release/bundle/rpm/*.rpm
+
+  # Pacote MSIX da Microsoft Store: o mesmo Kadro do Windows, mas sem o atualizador
+  # interno (quem atualiza é a Store). Sai como artefato desta execução, para enviar
+  # no Partner Center; não vai para a release, porque sem a assinatura da Store não instala.
+  windows-store:
+    name: windows-store
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: x86_64-pc-windows-msvc-store
+
+      - run: npm ci
+
+      - run: npx tauri build --target x86_64-pc-windows-msvc --features store --no-bundle --config '{"bundle":{"createUpdaterArtifacts":false}}'
+        shell: bash
+
+      - run: .github/scripts/msstore.ps1 src-tauri/target/x86_64-pc-windows-msvc/release/kadro.exe out/Kadro-Microsoft-Store.msix
+        shell: pwsh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kadro-Microsoft-Store
+          if-no-files-found: error
+          path: out/Kadro-Microsoft-Store.msix

@@ -29,9 +29,8 @@ static BUSY: AtomicBool = AtomicBool::new(false);
 fn can_update() -> bool {
     use tauri::utils::{config::BundleType, platform::bundle_type};
     let has = |tool: &str| {
-        std::env::var_os("PATH").is_some_and(|paths| {
-            std::env::split_paths(&paths).any(|dir| dir.join(tool).is_file())
-        })
+        std::env::var_os("PATH")
+            .is_some_and(|paths| std::env::split_paths(&paths).any(|dir| dir.join(tool).is_file()))
     };
     let owns = |cmd: &[&str]| {
         std::process::Command::new(cmd[0])
@@ -53,7 +52,8 @@ fn can_update() -> bool {
 
 #[cfg(not(target_os = "linux"))]
 fn can_update() -> bool {
-    true
+    // The Microsoft Store build is updated by the Store.
+    !cfg!(feature = "store")
 }
 
 /// Starts the background checks.
@@ -76,6 +76,13 @@ pub fn check_now(app: &AppHandle) {
     if !can_update() {
         let app = app.clone();
         thread::spawn(move || {
+            if cfg!(feature = "store") {
+                info(
+                    &app,
+                    "Este Kadro veio da Microsoft Store, que o atualiza sozinha. Para ver se já tem versão nova, abra a Microsoft Store em Biblioteca.",
+                );
+                return;
+            }
             info(
                 &app,
                 "Este Kadro foi instalado pelo gerenciador de pacotes do sistema (ou do AUR). Atualize por ele, ou baixe a versão nova em github.com/IvanFreitasMaeda/kadro/releases.",
