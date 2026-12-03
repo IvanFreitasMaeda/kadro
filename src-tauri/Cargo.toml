@@ -11,6 +11,11 @@ rust-version = "1.80"
 name = "kadro_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[features]
+# Build for the Microsoft Store (MSIX): the Store updates Kadro, so the in-app updater
+# stays off, and launch at login goes through the package's startup task.
+store = []
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
@@ -50,6 +55,7 @@ objc2-vision = { version = "0.3", default-features = false, features = ["std", "
 [target.'cfg(target_os = "windows")'.dependencies]
 windows-capture = "2"
 windows = { version = "0.62", features = [
+  "ApplicationModel",
   "Foundation_Collections",
   "Globalization",
   "Graphics_Imaging",

@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Pacote MSIX do Kadro para a Microsoft Store (gerado por .github/scripts/msstore.ps1).
+  Name, Publisher e PublisherDisplayName vêm do Partner Center: Produto > Gerenciar
+  > Identidade do produto. A versão é preenchida pelo script com a de tauri.conf.json.
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap desktop rescap">
+
+  <Identity
+    Name="PREENCHER.Kadro"
+    Publisher="CN=00000000-0000-0000-0000-000000000000"
+    Version="0.0.0.0"
+    ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>Kadro</DisplayName>
+    <PublisherDisplayName>PREENCHER</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+
+  <Dependencies>
+    <!-- Windows 10 2004 ou mais novo (captura de tela pelo Windows Graphics Capture). -->
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="pt-BR" />
+  </Resources>
+
+  <Applications>
+    <Application Id="Kadro" Executable="Kadro.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="Kadro"
+        Description="Captura de tela rápida: tela inteira ou área, anotações, gravação em MP4 ou GIF, texto de imagens e histórico da área de transferência."
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />
+      </uap:VisualElements>
+      <Extensions>
+        <!-- Iniciar com o Windows (Preferências > Geral). Fica desligado até o Kadro ligar
+             na primeira abertura, como nas outras versões. -->
+        <desktop:Extension Category="windows.startupTask" Executable="Kadro.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="KadroStartup" Enabled="false" DisplayName="Kadro" />
+        </desktop:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>
