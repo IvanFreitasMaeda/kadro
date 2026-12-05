@@ -12,14 +12,14 @@
   IgnorableNamespaces="uap desktop rescap">
 
   <Identity
-    Name="PREENCHER.Kadro"
-    Publisher="CN=00000000-0000-0000-0000-000000000000"
+    Name="IvanMaeda.KadroScreenshot"
+    Publisher="CN=4C867033-C4FD-4241-AE13-C390E201658A"
     Version="0.0.0.0"
     ProcessorArchitecture="x64" />
 
   <Properties>
     <DisplayName>Kadro Screenshot</DisplayName>
-    <PublisherDisplayName>PREENCHER</PublisherDisplayName>
+    <PublisherDisplayName>Ivan Maeda</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
 
