@@ -18,7 +18,7 @@
     ProcessorArchitecture="x64" />
 
   <Properties>
-    <DisplayName>Kadro</DisplayName>
+    <DisplayName>Kadro Screenshot</DisplayName>
     <PublisherDisplayName>PREENCHER</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
@@ -35,7 +35,7 @@
   <Applications>
     <Application Id="Kadro" Executable="Kadro.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
-        DisplayName="Kadro"
+        DisplayName="Kadro Screenshot"
         Description="Captura de tela rápida: tela inteira ou área, anotações, gravação em MP4 ou GIF, texto de imagens e histórico da área de transferência."
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
