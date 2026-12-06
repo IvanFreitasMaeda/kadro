@@ -196,7 +196,7 @@ svg {
   padding: 24px;
   text-align: center;
 }
-#empty[hidden], #list[hidden], button[hidden] { display: none; }
+#empty[hidden], #list[hidden], button[hidden], .badge[hidden] { display: none; }
 #empty svg { width: 44px; height: 44px; color: var(--muted); stroke-width: 1.4; }
 #empty p { margin: 8px 0 0; }
 .muted { color: var(--muted); }
