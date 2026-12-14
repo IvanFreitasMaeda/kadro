@@ -1,6 +1,6 @@
 [package]
 name = "kadro"
-version = "1.0.0"
+version = "1.1.0"
 description = "Captura de tela rápida para macOS, Windows e Linux"
 authors = ["Ivan Freitas Maeda"]
 license = "MIT"
