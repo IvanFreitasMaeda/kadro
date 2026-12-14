@@ -30,7 +30,7 @@ Macs com processador Intel não são suportados. Depois de baixar, veja [Instala
 - Anote antes de copiar: lápis, marca-texto, desfoque (pixeliza dados sensíveis), linha, seta, retângulo, elipse e texto, com cores, três espessuras e desfazer/refazer.
 - Copie para a área de transferência ou salve em PNG numa pasta.
 - **Pesquise com o Google**: a área selecionada (com as anotações) abre no Google Lens, no seu navegador, para achar imagens parecidas, produtos ou traduzir o que aparece nela.
-- **Imprima** a captura direto pelo diálogo de impressão do sistema, com uma prévia de como fica no papel.
+- **Imprima** a captura: abre uma prévia de como fica no papel, com os botões **Imprimir…** (diálogo de impressão do sistema) e **Salvar como PDF…**.
 - **Copie o texto** que aparece na captura: o Kadro reconhece o texto (OCR) e você seleciona só o trecho que quer, ou copia tudo. Também tem um atalho que copia direto o texto de uma área. Usa o OCR do próprio sistema (Vision no macOS, Windows.Media.Ocr no Windows, Tesseract no Linux), então funciona offline e não aumenta o app. Lê português e inglês.
 - Histórico na lateral: as últimas capturas aparecem em miniatura, e um clique copia de novo. Dá para salvar, abrir ou remover cada uma dali.
 - Grave a tela inteira ou uma área em **MP4** ou **GIF**. Uma barrinha mostra o tempo e o botão de parar, e fica de fora do vídeo. A gravação vai para a pasta de capturas e aparece no histórico.

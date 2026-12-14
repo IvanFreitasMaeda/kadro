@@ -1,5 +1,7 @@
-// Print window: shows the capture as it will go on paper and opens the system print
-// dialog. The Rust side does the printing (window.print() isn't wired on macOS).
+// Print window: shows the capture as it will go on paper, with "Salvar como PDF…" and
+// "Imprimir…". The system print dialog opens only on request: on macOS it is a sheet
+// over this window and would hide the PDF button. The Rust side does the printing
+// (window.print() isn't wired on macOS).
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
@@ -9,7 +11,11 @@ const close = () => invoke("close_print");
 const print = () => invoke("print_page").catch((err) => console.error(err));
 
 document.getElementById("close")!.addEventListener("click", () => void close());
-document.getElementById("pdf")!.addEventListener("click", async () => {
+const pdfBtn = document.getElementById("pdf")!;
+if (navigator.userAgent.includes("Mac")) {
+  document.querySelectorAll<HTMLElement>("[title]").forEach((b) => (b.title = b.title.replace(/Ctrl\+/g, "⌘")));
+}
+pdfBtn.addEventListener("click", async () => {
   try {
     if (await invoke<boolean>("save_print_pdf")) void close();
   } catch (err) {
@@ -18,10 +24,15 @@ document.getElementById("pdf")!.addEventListener("click", async () => {
 });
 document.getElementById("print")!.addEventListener("click", () => void print());
 document.addEventListener("keydown", (e) => {
+  const mod = e.metaKey || e.ctrlKey;
+  const key = e.key.toLowerCase();
   if (e.key === "Escape") void close();
-  else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "p") {
+  else if (e.key === "Enter" || (mod && key === "p")) {
     e.preventDefault();
     void print();
+  } else if (mod && key === "s") {
+    e.preventDefault();
+    pdfBtn.click();
   }
 });
 // Windows and Linux tell the page when the dialog closes: the job is spooled by then.
@@ -33,8 +44,6 @@ async function init() {
   const win = getCurrentWindow();
   await win.show();
   await win.setFocus();
-  // Let the window draw before the dialog (a sheet on macOS) opens over it.
-  requestAnimationFrame(() => setTimeout(() => void print(), 150));
 }
 
 init().catch((err) => {
