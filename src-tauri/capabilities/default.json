@@ -8,7 +8,8 @@
     "gallery",
     "clipboard",
     "recorder",
-    "draw"
+    "draw",
+    "print"
   ],
   "permissions": [
     "core:default",

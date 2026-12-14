@@ -12,6 +12,7 @@ mod ocr;
 mod permissions;
 mod record;
 mod settings;
+mod share;
 mod shortcuts;
 mod tray;
 mod updater;
@@ -38,6 +39,7 @@ pub fn run() {
         .plugin(autostart::plugin())
         .manage(capture::CaptureState::default())
         .manage(record::RecordState::default())
+        .manage(share::PrintState::default())
         .register_asynchronous_uri_scheme_protocol("kadro", capture::serve_shot)
         .invoke_handler(tauri::generate_handler![
             capture::copy_selection,
@@ -46,6 +48,11 @@ pub fn run() {
             capture::close_capture,
             capture::recognize_text,
             capture::copy_text,
+            share::search_selection,
+            share::print_selection,
+            share::print_page,
+            share::save_print_pdf,
+            share::close_print,
             gallery::close_gallery,
             clipboard::popup::close_clipboard,
             clipboard::clip_list,

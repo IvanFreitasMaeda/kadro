@@ -922,6 +922,10 @@ async function run(action: string) {
       setTimeout(close, 900);
     } else if (action === "saveas") {
       await invoke("save_selection_as", body, options);
+    } else if (action === "search") {
+      await invoke("search_selection", body, options);
+    } else if (action === "print") {
+      await invoke("print_selection", body, options);
     }
   } catch (err) {
     showToast(`Erro: ${err}`);
@@ -1043,6 +1047,12 @@ function onKeyDown(e: KeyboardEvent) {
   } else if (e.key === "Enter" || (mod && key === "c")) {
     e.preventDefault();
     void run("copy");
+  } else if (mod && key === "g") {
+    e.preventDefault();
+    void run("search");
+  } else if (mod && key === "p") {
+    e.preventDefault();
+    void run("print");
   } else if (mod && key === "s") {
     e.preventDefault();
     void run(e.shiftKey ? "saveas" : "save");

@@ -327,6 +327,20 @@ pub fn serve_shot<R: Runtime>(
             responder.respond(response.unwrap());
             return;
         }
+        // The image in the print window: `p/<nonce>`.
+        if path.trim_start_matches('/').starts_with("p/") {
+            let response = match crate::share::serve_print(&app) {
+                Some(bytes) => http::Response::builder()
+                    .header(http::header::CONTENT_TYPE, "image/png")
+                    .header(http::header::CACHE_CONTROL, "no-store")
+                    .body(bytes),
+                None => http::Response::builder()
+                    .status(http::StatusCode::NOT_FOUND)
+                    .body(Vec::new()),
+            };
+            responder.respond(response.unwrap());
+            return;
+        }
         // Gallery images: `h/<id>.jpg` or `h/<id>.png`.
         if let Some(name) = path.trim_start_matches('/').strip_prefix("h/") {
             let response = match history::serve(&app, name) {
@@ -516,7 +530,7 @@ pub(crate) fn copy_to_clipboard(app: &AppHandle, img: RgbaImage) -> Result<(), S
 /// and the annotations, if any, as a transparent PNG of the same size in the body.
 /// Areas to pixelate come in another header and are applied before the annotations,
 /// so drawings on top of them stay sharp.
-fn compose(
+pub(crate) fn compose(
     app: &AppHandle,
     window: &WebviewWindow,
     request: &Request<'_>,
