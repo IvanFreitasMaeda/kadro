@@ -51,6 +51,7 @@ pub fn run() {
             share::search_selection,
             share::print_selection,
             share::print_page,
+            share::save_print_pdf,
             share::close_print,
             gallery::close_gallery,
             clipboard::popup::close_clipboard,

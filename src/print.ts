@@ -9,6 +9,13 @@ const close = () => invoke("close_print");
 const print = () => invoke("print_page").catch((err) => console.error(err));
 
 document.getElementById("close")!.addEventListener("click", () => void close());
+document.getElementById("pdf")!.addEventListener("click", async () => {
+  try {
+    if (await invoke<boolean>("save_print_pdf")) void close();
+  } catch (err) {
+    console.error(err);
+  }
+});
 document.getElementById("print")!.addEventListener("click", () => void print());
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") void close();
