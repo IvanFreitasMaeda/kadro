@@ -50,12 +50,13 @@ fn set_status(status: Status) {
 /// The actions bound through the portal. Drawing is left out: it only matters while
 /// recording, and the portal can't add and drop a shortcut on the fly without
 /// asking again. The pencil on the recording bar does it instead.
-const KINDS: [Kind; 6] = [
+const KINDS: [Kind; 7] = [
     Kind::Area,
     Kind::Full,
     Kind::Gallery,
     Kind::Record,
     Kind::Text,
+    Kind::Qr,
     Kind::Clipboard,
 ];
 
@@ -66,6 +67,7 @@ fn id(kind: Kind) -> &'static str {
         Kind::Gallery => "gallery",
         Kind::Record => "record",
         Kind::Text => "text",
+        Kind::Qr => "qr",
         Kind::Clipboard => "clipboard",
         Kind::Draw => "draw",
     }
@@ -78,6 +80,7 @@ fn description(kind: Kind) -> &'static str {
         Kind::Gallery => "Abrir o histórico de capturas",
         Kind::Record => "Iniciar ou parar uma gravação",
         Kind::Text => "Copiar texto de uma área",
+        Kind::Qr => "Ler QR code de uma área",
         Kind::Clipboard => "Abrir o histórico da área de transferência",
         Kind::Draw => "Desenhar durante a gravação",
     }
@@ -91,8 +94,8 @@ pub fn to_xdg(accelerator: &str) -> String {
         .map(|part| {
             let lower = part.trim().to_ascii_lowercase();
             match lower.as_str() {
-                "commandorcontrol" | "cmdorctrl" | "commandorctrl" | "cmdorcontrol"
-                | "control" | "ctrl" => "CTRL".to_string(),
+                "commandorcontrol" | "cmdorctrl" | "commandorctrl" | "cmdorcontrol" | "control"
+                | "ctrl" => "CTRL".to_string(),
                 "shift" => "SHIFT".to_string(),
                 "alt" | "option" | "altgr" => "ALT".to_string(),
                 "super" | "meta" | "cmd" | "command" | "logo" => "LOGO".to_string(),
@@ -142,7 +145,11 @@ pub fn bind(app: &AppHandle) {
         .ok();
 }
 
-async fn session(app: &AppHandle, generation: u64, wanted: Vec<(Kind, String)>) -> Result<(), String> {
+async fn session(
+    app: &AppHandle,
+    generation: u64,
+    wanted: Vec<(Kind, String)>,
+) -> Result<(), String> {
     let proxy = GlobalShortcuts::new().await.map_err(|e| e.to_string())?;
     let session = proxy
         .create_session(Default::default())

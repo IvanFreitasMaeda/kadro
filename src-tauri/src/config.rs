@@ -20,6 +20,8 @@ pub struct Config {
     pub shortcut_record: Option<String>,
     /// Global shortcut that copies the text in an area (OCR). `None` means the default.
     pub shortcut_text: Option<String>,
+    /// Global shortcut that reads a QR code in an area. `None` means the default.
+    pub shortcut_qr: Option<String>,
     /// Global shortcut for the clipboard history. `None` means the default.
     pub shortcut_clipboard: Option<String>,
     /// Global shortcut that turns drawing on the screen on and off while recording.

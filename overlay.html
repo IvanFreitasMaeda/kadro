@@ -21,6 +21,8 @@
       <div class="handle" data-h="w"></div>
     </div>
     <div id="ocr" hidden></div>
+    <div id="qr-boxes" hidden></div>
+    <div id="qr" class="qr-panel" hidden></div>
     <textarea id="text-edit" wrap="off" spellcheck="false" hidden></textarea>
     <div id="size" hidden></div>
     <div id="hint">
@@ -92,6 +94,9 @@
       <span class="sep"></span>
       <button data-action="ocr" data-tip="Selecionar texto (O)" aria-label="Selecionar texto (O)">
         <svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3" /><path d="M8.5 9h7M12 9v7" /></svg>
+      </button>
+      <button data-action="qr" data-tip="Ler QR code (Q)" aria-label="Ler QR code (Q)">
+        <svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1" /><rect x="14" y="4" width="6" height="6" rx="1" /><rect x="4" y="14" width="6" height="6" rx="1" /><path d="M14 14h2v2M20 14v2M18 18h2v2M14 20h2" /></svg>
       </button>
       <span class="sep"></span>
       <button data-action="color" data-tip="Cor" aria-label="Cor">

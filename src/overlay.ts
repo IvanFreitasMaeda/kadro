@@ -43,6 +43,8 @@ declare global {
       record?: boolean;
       /** Opened by the "copy text" shortcut: the text of the area is copied right away. */
       ocr?: boolean;
+      /** Opened by the "read QR code" shortcut: the codes in the area are read right away. */
+      qr?: boolean;
       format?: Format;
       /** Microphone on in the last recording; `null` where it can't be recorded. */
       mic?: boolean | null;
@@ -57,6 +59,7 @@ const {
   focus: startFocused = true,
   record: recordMode = false,
   ocr: quickText = false,
+  qr: quickQr = false,
   format: startFormat = "mp4",
   mic: startMic = null,
 } = window.__KADRO__ ?? { monitor: 0, nonce: 0, full: false };
@@ -79,6 +82,8 @@ const ink = $<HTMLCanvasElement>("ink");
 const inkCtx = ink.getContext("2d")!;
 const textEdit = $<HTMLTextAreaElement>("text-edit");
 const ocrEl = $("ocr");
+const qrEl = $("qr");
+const qrBoxes = $("qr-boxes");
 const micBtn = $<HTMLButtonElement>("mic");
 
 const TOOL_KEYS: Record<string, Tool> = {
@@ -121,6 +126,11 @@ let pick: { anchor: number; focus: number } | null = null;
 let pickDrag: { start: Pt; moved: boolean } | null = null;
 /** Bumped when the selection changes, to drop OCR results for an older one. */
 let ocrToken = 0;
+// QR codes read in the selection, in CSS pixels.
+type QrCode = { text: string; x: number; y: number; w: number; h: number };
+let qrCodes: QrCode[] | null = null;
+/** Bumped when the selection changes, to drop QR results for an older one. */
+let qrToken = 0;
 let toastTimer = 0;
 
 const vw = () => window.innerWidth;
@@ -147,7 +157,7 @@ function render() {
   selEl.hidden = !has;
   sizeEl.hidden = !has;
   hint.hidden = has || drag !== null;
-  toolbar.hidden = !has || drag !== null || quickText;
+  toolbar.hidden = !has || drag !== null || quickText || quickQr;
   tools.hidden = toolbar.hidden || recordMode;
   if (tools.hidden) closePopovers();
   drawInk();
@@ -170,6 +180,7 @@ function render() {
     placeToolbar(sel);
     placeTools(sel);
   }
+  if (qrCodes) placeQr(sel);
 }
 
 /** Puts the tools bar right of the selection, or left of it, or inside it. */
@@ -236,7 +247,7 @@ const inside = (r: Rect, p: Pt) => p.x >= r.x && p.y >= r.y && p.x <= r.x + r.w 
 function onPointerDown(e: PointerEvent) {
   if (busy || e.button !== 0) return;
   const target = e.target as HTMLElement;
-  if (toolbar.contains(target) || tools.contains(target) || target === textEdit) return;
+  if (toolbar.contains(target) || tools.contains(target) || qrEl.contains(target) || target === textEdit) return;
   closePopovers();
   // Clicking anywhere else finishes the text being typed.
   const wasTyping = textAt !== null;
@@ -319,6 +330,7 @@ function onPointerUp(e: PointerEvent) {
   if (sel && (sel.w < MIN_SIZE || sel.h < MIN_SIZE)) sel = null;
   render();
   if (quickText && sel) void copyAreaText();
+  else if (quickQr && sel) void enterQr();
 }
 
 // ---- Text (OCR) ----
@@ -370,6 +382,7 @@ function joinWords(list: Word[]) {
 
 async function enterText() {
   if (!sel || busy || words) return;
+  exitQr();
   setTool(null);
   busy = true;
   try {
@@ -393,6 +406,7 @@ async function enterText() {
 }
 
 function exitText() {
+  exitQr();
   ocrToken++;
   if (!words) return;
   words = null;
@@ -527,6 +541,137 @@ async function copyText() {
   busy = true;
   try {
     await invoke("copy_text", { text, close: true });
+  } catch (err) {
+    showToast(`Erro: ${err}`, 3000);
+    busy = false;
+  }
+}
+
+// ---- QR codes ----
+
+/** Reads the QR codes in the selection and lists them with copy and open buttons. */
+async function enterQr() {
+  if (!sel || busy) return;
+  exitText();
+  setTool(null);
+  const token = ++qrToken;
+  const rect = toImageRect(sel);
+  const sx = shot.naturalWidth / vw();
+  const sy = shot.naturalHeight / vh();
+  busy = true;
+  try {
+    const found = await invoke<QrCode[]>("read_qr", new Uint8Array(), {
+      headers: requestHeaders(rect),
+    });
+    if (token !== qrToken) return;
+    if (found.length === 0) {
+      if (quickQr) {
+        sel = null;
+        render();
+        showToast("Nenhum QR code encontrado. Arraste sobre outra área.", 2200);
+      } else {
+        showToast("Nenhum QR code encontrado nessa área.", 1800);
+      }
+      return;
+    }
+    hideToast();
+    qrCodes = found.map((c) => ({
+      text: c.text,
+      x: (rect.x + c.x) / sx,
+      y: (rect.y + c.y) / sy,
+      w: c.w / sx,
+      h: c.h / sy,
+    }));
+    tools.querySelector('[data-action="qr"]')!.classList.add("active");
+    buildQr();
+    render();
+  } catch (err) {
+    showToast(`Erro: ${err}`, 3000);
+  } finally {
+    busy = false;
+  }
+}
+
+function exitQr() {
+  qrToken++;
+  if (!qrCodes) return;
+  qrCodes = null;
+  qrEl.replaceChildren();
+  qrEl.hidden = true;
+  qrBoxes.replaceChildren();
+  qrBoxes.hidden = true;
+  tools.querySelector('[data-action="qr"]')!.classList.remove("active");
+}
+
+const isWebLink = (t: string) => /^https?:\/\/\S+$/i.test(t.trim());
+
+function buildQr() {
+  if (!qrCodes) return;
+  const many = qrCodes.length > 1;
+  const rows = qrCodes.map((c, i) => {
+    const row = document.createElement("div");
+    row.className = "qr-row";
+    const text = document.createElement("span");
+    text.className = "qr-text";
+    text.textContent = many ? `${i + 1}. ${c.text}` : c.text;
+    text.title = c.text;
+    row.append(text);
+    const copy = document.createElement("button");
+    copy.textContent = "Copiar";
+    copy.dataset.qr = "copy";
+    copy.dataset.index = String(i);
+    if (i === 0) copy.title = "Enter";
+    row.append(copy);
+    if (isWebLink(c.text)) {
+      const open = document.createElement("button");
+      open.textContent = "Abrir link";
+      open.className = "primary";
+      open.dataset.qr = "open";
+      open.dataset.index = String(i);
+      row.append(open);
+    }
+    return row;
+  });
+  qrEl.replaceChildren(...rows);
+  qrEl.hidden = false;
+  qrBoxes.replaceChildren(
+    ...qrCodes.map((c, i) => {
+      const box = document.createElement("div");
+      box.className = "qr-box";
+      Object.assign(box.style, {
+        left: `${c.x - 3}px`,
+        top: `${c.y - 3}px`,
+        width: `${c.w + 6}px`,
+        height: `${c.h + 6}px`,
+      });
+      if (many) box.textContent = String(i + 1);
+      return box;
+    }),
+  );
+  qrBoxes.hidden = false;
+}
+
+/** Puts the QR list under the selection, or above it, or inside it. */
+function placeQr(r: Rect) {
+  const w = qrEl.offsetWidth;
+  const h = qrEl.offsetHeight;
+  const gap = 8;
+  // Under the toolbar when the toolbar is below the selection.
+  const below = toolbar.hidden ? r.y + r.h + gap : toolbar.offsetTop + toolbar.offsetHeight + gap;
+  let top = below;
+  if (top + h > vh() - 4) top = r.y - h - gap;
+  if (top < 4) top = r.y + gap;
+  qrEl.style.left = `${clamp(r.x, 4, vw() - w - 4)}px`;
+  qrEl.style.top = `${clamp(top, 4, vh() - h - 4)}px`;
+}
+
+async function qrAction(action: "copy" | "open", index: number) {
+  const code = qrCodes?.[index];
+  if (!code || busy) return;
+  busy = true;
+  try {
+    if (action === "open") await invoke("open_qr_link", { url: code.text });
+    else await invoke("copy_text", { text: code.text, close: true });
   } catch (err) {
     showToast(`Erro: ${err}`, 3000);
     busy = false;
@@ -925,6 +1070,7 @@ async function run(action: string) {
   if (action === "full") {
     selectFullScreen();
     if (quickText) void copyAreaText();
+    else if (quickQr) void enterQr();
     return;
   }
   if (!sel) return;
@@ -967,7 +1113,11 @@ async function run(action: string) {
 function onToolsClick(e: MouseEvent) {
   const btn = (e.target as HTMLElement).closest("button");
   if (!btn) return;
-  if (btn.dataset.action === "ocr") {
+  if (btn.dataset.action === "qr") {
+    closePopovers();
+    if (qrCodes) exitQr();
+    else void enterQr();
+  } else if (btn.dataset.action === "ocr") {
     closePopovers();
     if (words) exitText();
     else void enterText();
@@ -1012,6 +1162,23 @@ function onKeyDown(e: KeyboardEvent) {
   shiftDown = e.shiftKey;
   const mod = e.ctrlKey || e.metaKey;
   const key = e.key.toLowerCase();
+  if (qrCodes) {
+    // QR results: Enter copies the first code, Esc or Q closes the list.
+    if (e.key === "Escape" || (!mod && key === "q")) {
+      e.preventDefault();
+      exitQr();
+      if (quickQr) {
+        sel = null;
+        render();
+      }
+      return;
+    }
+    if (e.key === "Enter" || (mod && key === "c")) {
+      e.preventDefault();
+      void qrAction("copy", 0);
+      return;
+    }
+  }
   if (words) {
     // Text mode keys: pick and copy words; anything else falls through.
     if (e.key === "Escape") {
@@ -1073,7 +1240,7 @@ function onKeyDown(e: KeyboardEvent) {
       e.preventDefault();
       setMic(!mic);
     }
-  } else if (quickText) {
+  } else if (quickText || quickQr) {
     if (key === "f" || (mod && key === "a")) {
       e.preventDefault();
       void run("full");
@@ -1093,6 +1260,9 @@ function onKeyDown(e: KeyboardEvent) {
   } else if (key === "f" || (mod && key === "a")) {
     e.preventDefault();
     selectFullScreen();
+  } else if (!mod && !e.altKey && key === "q" && sel) {
+    e.preventDefault();
+    void enterQr();
   } else if (!mod && !e.altKey && key === "o" && sel) {
     e.preventDefault();
     void enterText();
@@ -1114,6 +1284,10 @@ async function init() {
     document.body.classList.add("quick-text");
     hint.innerHTML =
       "Arraste sobre o texto que quer copiar · <kbd>F</kbd> tela inteira · <kbd>Esc</kbd> cancelar";
+  } else if (quickQr) {
+    document.body.classList.add("quick-qr");
+    hint.innerHTML =
+      "Arraste sobre o QR code · <kbd>F</kbd> tela inteira · <kbd>Esc</kbd> cancelar";
   }
   buildPopovers();
   setColor(color);
@@ -1136,7 +1310,7 @@ async function init() {
   });
   selEl.addEventListener("dblclick", (e) => {
     if (words) pickLine({ x: e.clientX, y: e.clientY });
-    else if (!tool && !quickText) void run(recordMode ? "record" : "copy");
+    else if (!tool && !quickText && !quickQr) void run(recordMode ? "record" : "copy");
   });
   // Buttons must not take focus away from the text box.
   for (const bar of [toolbar, tools]) bar.addEventListener("mousedown", (e) => e.preventDefault());
@@ -1147,6 +1321,10 @@ async function init() {
     else if (btn?.dataset.action) void run(btn.dataset.action);
   });
   tools.addEventListener("click", onToolsClick);
+  qrEl.addEventListener("click", (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLElement>("button[data-qr]");
+    if (btn) void qrAction(btn.dataset.qr as "copy" | "open", Number(btn.dataset.index));
+  });
   textEdit.addEventListener("keydown", onTextKeyDown);
   textEdit.addEventListener("input", autosizeText);
   textEdit.addEventListener("blur", () => {

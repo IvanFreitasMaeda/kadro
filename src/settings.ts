@@ -3,13 +3,14 @@
 import { invoke } from "@tauri-apps/api/core";
 import { pretty as prettyFor } from "./keys";
 
-type Kind = "area" | "full" | "gallery" | "record" | "text" | "clipboard" | "draw";
+type Kind = "area" | "full" | "gallery" | "record" | "text" | "qr" | "clipboard" | "draw";
 type Settings = {
   shortcut_area: string;
   shortcut_full: string;
   shortcut_gallery: string;
   shortcut_record: string;
   shortcut_text: string;
+  shortcut_qr: string;
   shortcut_clipboard: string;
   shortcut_draw: string;
   wayland_shortcuts?:
@@ -36,7 +37,7 @@ document.querySelectorAll<HTMLButtonElement>(".shortcut").forEach((b) => {
 let isMac = navigator.userAgent.includes("Mac");
 const pretty = (accelerator: string) => prettyFor(accelerator, isMac);
 let recording: Kind | null = null;
-const values: Record<Kind, string> = { area: "", full: "", gallery: "", record: "", text: "", clipboard: "", draw: "" };
+const values: Record<Kind, string> = { area: "", full: "", gallery: "", record: "", text: "", qr: "", clipboard: "", draw: "" };
 const autostartEl = document.getElementById("autostart") as HTMLInputElement;
 const historyEl = document.getElementById("history-limit") as HTMLSelectElement;
 const clipLimitEl = document.getElementById("clip-limit") as HTMLSelectElement;
@@ -246,6 +247,7 @@ async function init() {
   values.gallery = s.shortcut_gallery;
   values.record = s.shortcut_record;
   values.text = s.shortcut_text;
+  values.qr = s.shortcut_qr;
   values.clipboard = s.shortcut_clipboard;
   values.draw = s.shortcut_draw;
   for (const [el, value, label] of [
@@ -273,6 +275,7 @@ const ACTIONS: [string, string][] = [
   ["area", "Capturar área"],
   ["full", "Capturar tela inteira"],
   ["text", "Copiar texto de uma área"],
+  ["qr", "Ler QR code de uma área"],
   ["gallery", "Abrir o histórico"],
   ["record", "Gravar tela (iniciar/parar)"],
   ["clipboard", "Histórico da área de transferência"],

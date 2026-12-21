@@ -23,8 +23,9 @@ use tauri::{
     UriSchemeResponder, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
 };
 use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_opener::OpenerExt;
 
-use crate::{config, gallery, history, ocr};
+use crate::{config, gallery, history, ocr, qr};
 
 const OVERLAY_PREFIX: &str = "overlay-";
 
@@ -70,6 +71,8 @@ enum Mode {
     Record,
     /// Select an area and copy the text in it.
     Text,
+    /// Select an area and read the QR codes in it.
+    Qr,
 }
 
 /// Starts a capture. `full` preselects the whole monitor under the cursor.
@@ -80,6 +83,11 @@ pub fn start(app: &AppHandle, full: bool) {
 /// Opens the overlay to pick an area whose text gets copied.
 pub fn start_text(app: &AppHandle) {
     begin(app, Mode::Text);
+}
+
+/// Opens the overlay to pick an area whose QR codes get read.
+pub fn start_qr(app: &AppHandle) {
+    begin(app, Mode::Qr);
 }
 
 /// Opens the overlay to pick the area to record.
@@ -184,10 +192,11 @@ fn open_overlays(app: &AppHandle, mode: Mode) -> Result<(), String> {
         // overlay used to grab it as it loaded, so the last one to load won, often on
         // the other monitor, and on macOS the first click only activated the window.
         let init = format!(
-            "window.__KADRO__ = {{ monitor: {i}, nonce: {nonce}, full: {}, focus: {under_cursor}, record: {}, ocr: {}, format: \"{}\", mic: {} }};",
+            "window.__KADRO__ = {{ monitor: {i}, nonce: {nonce}, full: {}, focus: {under_cursor}, record: {}, ocr: {}, qr: {}, format: \"{}\", mic: {} }};",
             mode == Mode::Full && under_cursor,
             mode == Mode::Record,
             mode == Mode::Text,
+            mode == Mode::Qr,
             crate::record::last_format(app).ext(),
             // `null` where recording the microphone isn't supported (Linux).
             match crate::record::MIC_SUPPORTED {
@@ -645,6 +654,32 @@ pub async fn recognize_text(
     tauri::async_runtime::spawn_blocking(move || ocr::recognize(&img))
         .await
         .map_err(|e| e.to_string())?
+}
+
+/// Reads the QR codes in the selection. Boxes are in pixels of the selection.
+#[tauri::command]
+pub async fn read_qr(
+    app: AppHandle,
+    window: WebviewWindow,
+    request: Request<'_>,
+) -> Result<Vec<qr::Code>, String> {
+    let img = crop_request(&app, &window, &request)?;
+    tauri::async_runtime::spawn_blocking(move || qr::read(&img))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Opens a web link read from a QR code in the default browser, and closes the
+/// overlays. Anything but http(s) is refused: those are only copied.
+#[tauri::command]
+pub async fn open_qr_link(app: AppHandle, url: String) -> Result<(), String> {
+    if !qr::is_web_link(&url) {
+        return Err("esse conteúdo não é um link da web".into());
+    }
+    close_all(&app);
+    app.opener()
+        .open_url(url.trim(), None::<&str>)
+        .map_err(|e| format!("não foi possível abrir o navegador: {e}"))
 }
 
 /// Copies text recognized in a capture. `close` also closes the overlays.

@@ -10,6 +10,7 @@ mod linux;
 mod ocr;
 #[cfg(target_os = "macos")]
 mod permissions;
+mod qr;
 mod record;
 mod settings;
 mod share;
@@ -48,6 +49,8 @@ pub fn run() {
             capture::close_capture,
             capture::recognize_text,
             capture::copy_text,
+            capture::read_qr,
+            capture::open_qr_link,
             share::search_selection,
             share::print_selection,
             share::print_page,
