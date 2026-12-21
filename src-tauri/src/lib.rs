@@ -73,6 +73,7 @@ pub fn run() {
             record::start_recording,
             record::stop_recording,
             record::recording_elapsed,
+            record::recording_mic,
             record::draw::set_drawing,
             record::draw::drawing,
             record::draw::fit_bar,

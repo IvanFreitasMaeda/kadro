@@ -33,6 +33,8 @@ pub struct Config {
     pub clip_days: Option<u32>,
     /// MP4 or GIF, as picked in the last recording.
     pub record_format: Option<crate::record::Format>,
+    /// Records the microphone with MP4 videos, as picked in the last recording.
+    pub record_mic: bool,
     /// How many recent captures the gallery keeps; 0 turns the history off.
     /// `None` means the default.
     pub history_limit: Option<usize>,

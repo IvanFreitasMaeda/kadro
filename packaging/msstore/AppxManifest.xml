@@ -54,5 +54,7 @@
 
   <Capabilities>
     <rescap:Capability Name="runFullTrust" />
+    <!-- Sound from the microphone in MP4 recordings, when turned on. -->
+    <DeviceCapability Name="microphone" />
   </Capabilities>
 </Package>

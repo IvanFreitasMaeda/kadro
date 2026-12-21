@@ -1,9 +1,10 @@
 //! macOS backend: ScreenCaptureKit captures the display, AVAssetWriter encodes H.264
 //! with the hardware encoder. Kadro's own windows (the control bar, the menu bar
-//! icon) are left out of the recording.
+//! icon) are left out of the recording. The microphone, when on, comes from an
+//! AVCaptureSession (`mic_macos.rs`) and is written as AAC to the same file.
 
 use std::{
-    sync::{mpsc, Arc, Mutex},
+    sync::{mpsc, Arc, Mutex, OnceLock},
     time::{Duration, Instant},
 };
 
@@ -16,8 +17,8 @@ use objc2::{
     AllocAnyThread, DefinedClass,
 };
 use objc2_av_foundation::{
-    AVAssetWriter, AVAssetWriterInput, AVAssetWriterStatus, AVFileTypeMPEG4, AVMediaTypeVideo,
-    AVVideoAverageBitRateKey, AVVideoCodecKey, AVVideoCodecTypeH264,
+    AVAssetWriter, AVAssetWriterInput, AVAssetWriterStatus, AVFileTypeMPEG4, AVMediaTypeAudio,
+    AVMediaTypeVideo, AVVideoAverageBitRateKey, AVVideoCodecKey, AVVideoCodecTypeH264,
     AVVideoCompressionPropertiesKey, AVVideoExpectedSourceFrameRateKey, AVVideoHeightKey,
     AVVideoMaxKeyFrameIntervalKey, AVVideoProfileLevelH264HighAutoLevel, AVVideoProfileLevelKey,
     AVVideoWidthKey,
@@ -37,13 +38,15 @@ use objc2_screen_capture_kit::{
     SCStreamFrameInfoStatus, SCStreamOutput, SCStreamOutputType,
 };
 
-use super::{Backend, Feed, Format, Target};
+use super::{mic_macos::Mic, Backend, Feed, Format, Target};
 
 const TIMEOUT: Duration = Duration::from_secs(10);
 
 struct Writer {
     writer: Retained<AVAssetWriter>,
     input: Retained<AVAssetWriterInput>,
+    /// The microphone's track, when it is on.
+    audio: Option<Retained<AVAssetWriterInput>>,
 }
 
 #[derive(Default)]
@@ -54,6 +57,8 @@ struct Progress {
     last: Option<(CMTime, Instant)>,
     /// The writer refused a frame (logged once).
     append_failed: bool,
+    /// The writer refused a buffer of sound (logged once).
+    audio_failed: bool,
 }
 
 struct OutputVars {
@@ -127,6 +132,25 @@ impl StreamOutput {
         unsafe { msg_send![super(this), init] }
     }
 
+    /// Writes a buffer of microphone sound, once the video has started: the file's
+    /// session starts at the first frame.
+    fn on_audio(&self, sample: &CMSampleBuffer) {
+        let vars = self.ivars();
+        let Some(audio) = vars.writer.as_ref().and_then(|w| w.audio.as_ref()) else {
+            return;
+        };
+        let mut progress = vars.progress.lock().unwrap();
+        if progress.first.is_none() {
+            return;
+        }
+        let appended =
+            unsafe { audio.isReadyForMoreMediaData() && audio.appendSampleBuffer(sample) };
+        if !appended && !progress.audio_failed {
+            progress.audio_failed = true;
+            log::warn!("AVAssetWriter dropped sound");
+        }
+    }
+
     fn on_frame(&self, sample: &CMSampleBuffer) {
         let vars = self.ivars();
         // Only complete frames carry new pixels; the others are status updates
@@ -184,6 +208,7 @@ impl StreamOutput {
 }
 
 struct MacBackend {
+    mic: Option<Mic>,
     stream: Retained<SCStream>,
     output: Retained<StreamOutput>,
     queue: DispatchRetained<DispatchQueue>,
@@ -235,7 +260,7 @@ fn number(n: u32) -> Retained<NSNumber> {
     NSNumber::new_u32(n)
 }
 
-fn writer(target: &Target) -> Result<Writer, String> {
+fn writer(target: &Target, mic: Option<&Mic>) -> Result<Writer, String> {
     let (w, h) = target.size;
     let url = NSURL::fileURLWithPath(&NSString::from_str(&target.path.to_string_lossy()));
     let missing = || "AVFoundation incompleto".to_string();
@@ -296,13 +321,35 @@ fn writer(target: &Target) -> Result<Writer, String> {
             return Err("o codificador de vídeo recusou as configurações".into());
         }
         writer.addInput(&input);
+
+        let audio = match mic.and_then(|m| m.writer_settings()) {
+            Some(settings) => {
+                let audio = AVAssetWriterInput::assetWriterInputWithMediaType_outputSettings(
+                    AVMediaTypeAudio.ok_or_else(missing)?,
+                    Some(&settings),
+                );
+                audio.setExpectsMediaDataInRealTime(true);
+                if writer.canAddInput(&audio) {
+                    writer.addInput(&audio);
+                    Some(audio)
+                } else {
+                    log::warn!("the writer refused the microphone's track");
+                    None
+                }
+            }
+            None => None,
+        };
         if !writer.startWriting() {
             return Err(writer
                 .error()
                 .map(|e| describe(&e))
                 .unwrap_or_else(|| "não foi possível criar o arquivo".into()));
         }
-        Ok(Writer { writer, input })
+        Ok(Writer {
+            writer,
+            input,
+            audio,
+        })
     }
 }
 
@@ -349,10 +396,32 @@ pub fn start(target: &Target, feed: Arc<Feed>) -> Result<Box<dyn Backend>, Strin
         config.setShowsCursor(true);
         config.setQueueDepth(6);
 
+        // The microphone is set up first, since the file needs its track before
+        // writing starts. Its sound reaches the file once the stream output exists.
+        let to_file = Arc::new(OnceLock::<OutputRef>::new());
+        let mic = match target.mic && target.format == Format::Mp4 {
+            true => {
+                let to_file = to_file.clone();
+                match Mic::open(Box::new(move |sample| {
+                    if let Some(output) = to_file.get() {
+                        output.0.on_audio(sample);
+                    }
+                })) {
+                    Ok(mic) => Some(mic),
+                    Err(err) => {
+                        // Record anyway, without sound, rather than not at all.
+                        log::warn!("microphone unavailable, recording without sound: {err}");
+                        None
+                    }
+                }
+            }
+            false => None,
+        };
         let writer = match target.format {
-            Format::Mp4 => Some(writer(target)?),
+            Format::Mp4 => Some(writer(target, mic.as_ref())?),
             Format::Gif => None,
         };
+        let mic = mic.filter(|_| writer.as_ref().is_some_and(|w| w.audio.is_some()));
         let output = StreamOutput::new(OutputVars {
             writer,
             feed,
@@ -375,7 +444,12 @@ pub fn start(target: &Target, feed: Arc<Feed>) -> Result<Box<dyn Backend>, Strin
                 Some(&queue),
             )
             .map_err(|e| describe(&e))?;
+        if let Some(mic) = &mic {
+            let _ = to_file.set(OutputRef(output.clone()));
+            mic.start();
+        }
         let backend = MacBackend {
+            mic,
             stream,
             output,
             queue,
@@ -392,6 +466,12 @@ pub fn start(target: &Target, feed: Arc<Feed>) -> Result<Box<dyn Backend>, Strin
     }
 }
 
+/// The stream output, for the microphone's queue. It only touches the writer and the
+/// progress, which a mutex guards.
+struct OutputRef(Retained<StreamOutput>);
+unsafe impl Send for OutputRef {}
+unsafe impl Sync for OutputRef {}
+
 #[allow(non_camel_case_types)]
 type libc_pid = i32;
 
@@ -405,6 +485,9 @@ impl MacBackend {
     }
 
     fn cancel(&self) {
+        if let Some(mic) = &self.mic {
+            mic.stop();
+        }
         self.drain();
         if let Some(w) = &self.output.ivars().writer {
             unsafe { w.writer.cancelWriting() };
@@ -413,7 +496,14 @@ impl MacBackend {
 }
 
 impl Backend for MacBackend {
+    fn audio(&self) -> bool {
+        self.mic.is_some()
+    }
+
     fn stop(self: Box<Self>) -> Result<(), String> {
+        if let Some(mic) = &self.mic {
+            mic.stop();
+        }
         let stopped =
             wait_for(|block| unsafe { self.stream.stopCaptureWithCompletionHandler(Some(block)) });
         if let Err(err) = stopped {
@@ -432,6 +522,9 @@ impl Backend for MacBackend {
         };
         unsafe {
             w.input.markAsFinished();
+            if let Some(audio) = &w.audio {
+                audio.markAsFinished();
+            }
             // A still screen sends no frames: stretch the last one until now.
             let end = CMTime {
                 value: last_pts.value

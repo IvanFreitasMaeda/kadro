@@ -7,6 +7,9 @@
 //! nothing heavy ships with the app. On Linux, X11 (MIT-SHM) or the Wayland screen
 //! cast portal (PipeWire) provide the frames and OpenH264 encodes them (`linux.rs`,
 //! `mp4.rs`). GIFs are encoded by `gif.rs` from the frames.
+//!
+//! MP4s can carry the default microphone (macOS and Windows): `mic_macos.rs` and
+//! `mic_windows.rs` read it, and the same OS writer encodes it to AAC.
 
 pub mod draw;
 mod gif;
@@ -14,6 +17,10 @@ mod gif;
 mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
+#[cfg(target_os = "macos")]
+pub mod mic_macos;
+#[cfg(target_os = "windows")]
+mod mic_windows;
 #[cfg(target_os = "linux")]
 mod mp4;
 #[cfg(target_os = "windows")]
@@ -98,6 +105,9 @@ pub struct Target {
     pub size: (u32, u32),
     pub fps: u32,
     pub format: Format,
+    /// Record the default microphone along with the video (MP4 only).
+    #[allow(dead_code)]
+    pub mic: bool,
     pub path: PathBuf,
 }
 
@@ -105,6 +115,11 @@ pub struct Target {
 pub trait Backend: Send {
     /// Stops capturing and, for MP4, finishes the file.
     fn stop(self: Box<Self>) -> Result<(), String>;
+
+    /// Whether the microphone is being recorded.
+    fn audio(&self) -> bool {
+        false
+    }
 }
 
 /// Where backends send pixels: the first frame becomes the thumbnail, and every frame
@@ -193,6 +208,8 @@ struct Active {
     format: Format,
     size: (u32, u32),
     started: Instant,
+    /// The microphone was asked for, and whether it is being recorded.
+    mic: Option<bool>,
 }
 
 #[derive(Default)]
@@ -229,6 +246,18 @@ pub fn last_format(app: &AppHandle) -> Format {
         .unwrap_or_default()
 }
 
+/// Whether this system can record the microphone with the video.
+pub const MIC_SUPPORTED: bool = cfg!(any(target_os = "macos", target_os = "windows"));
+
+/// Whether the microphone was on in the last recording.
+pub fn last_mic(app: &AppHandle) -> bool {
+    app.state::<config::ConfigState>()
+        .0
+        .lock()
+        .unwrap()
+        .record_mic
+}
+
 /// Shortcut, tray click and menu item: stop the recording if one is running,
 /// otherwise open the overlay to start one.
 pub fn toggle(app: &AppHandle) {
@@ -255,6 +284,7 @@ pub async fn start_recording(
     window: WebviewWindow,
     rect: capture::Rect,
     format: Format,
+    mic: Option<bool>,
 ) -> Result<(), String> {
     {
         let state = app.state::<RecordState>();
@@ -264,7 +294,7 @@ pub async fn start_recording(
         }
         *phase = Phase::Starting;
     }
-    let result = prepare(&app, &window, rect, format);
+    let result = prepare(&app, &window, rect, format, mic.unwrap_or(false));
     capture::close_all(&app);
     let target = match result {
         Ok(target) => target,
@@ -276,8 +306,13 @@ pub async fn start_recording(
     {
         let state = app.state::<config::ConfigState>();
         let mut config = state.0.lock().unwrap();
-        if config.record_format != Some(format) {
+        let changed =
+            config.record_format != Some(format) || mic.is_some_and(|mic| mic != config.record_mic);
+        if changed {
             config.record_format = Some(format);
+            if let Some(mic) = mic {
+                config.record_mic = mic;
+            }
             let _ = config::store(&app, &config);
         }
     }
@@ -290,6 +325,7 @@ fn prepare(
     window: &WebviewWindow,
     rect: capture::Rect,
     format: Format,
+    mic: bool,
 ) -> Result<Target, String> {
     let index = capture::overlay_index(window)?;
     let (shot_w, shot_h) = capture::shot_size(app, index).ok_or("captura não encontrada")?;
@@ -332,6 +368,7 @@ fn prepare(
             Format::Gif => GIF_FPS,
         },
         format,
+        mic: mic && MIC_SUPPORTED && format == Format::Mp4,
         path,
     })
 }
@@ -346,7 +383,11 @@ fn start_backend(
 }
 
 #[cfg(target_os = "linux")]
-fn start_backend(app: &AppHandle, target: &Target, feed: Arc<Feed>) -> Result<Box<dyn Backend>, String> {
+fn start_backend(
+    app: &AppHandle,
+    target: &Target,
+    feed: Arc<Feed>,
+) -> Result<Box<dyn Backend>, String> {
     linux::start(app, target, feed)
 }
 
@@ -384,6 +425,7 @@ fn begin(app: &AppHandle, target: Target) {
 
     match start_backend(app, &target, feed.clone()) {
         Ok(backend) => {
+            let mic = target.mic.then(|| backend.audio());
             // Created now, after capturing started, so the macOS recording keeps it in.
             if let Err(err) = draw::open(app, &target) {
                 log::error!("could not open the draw overlay: {err}");
@@ -396,6 +438,7 @@ fn begin(app: &AppHandle, target: Target) {
                 format: target.format,
                 size: target.size,
                 started: Instant::now(),
+                mic,
             }));
             // The draw shortcut only exists while recording.
             shortcuts::set_draw(app, true);
@@ -472,6 +515,7 @@ fn finish(app: &AppHandle, active: Active, discard: bool) -> Result<Option<PathB
         format,
         size,
         started,
+        mic: _,
     } = active;
     let duration = started.elapsed();
     let stopped = backend.stop();
@@ -643,6 +687,16 @@ pub fn stop_recording(app: AppHandle, discard: bool) {
 pub fn recording_elapsed(app: AppHandle) -> Option<u64> {
     match &*app.state::<RecordState>().0.lock().unwrap() {
         Phase::Recording(active) => Some(active.started.elapsed().as_millis() as u64),
+        _ => None,
+    }
+}
+
+/// For the bar: `None` if the microphone is off, otherwise whether it is recorded
+/// (`false` when it couldn't be opened, so the video has no sound).
+#[tauri::command]
+pub fn recording_mic(app: AppHandle) -> Option<bool> {
+    match &*app.state::<RecordState>().0.lock().unwrap() {
+        Phase::Recording(active) => active.mic,
         _ => None,
     }
 }
