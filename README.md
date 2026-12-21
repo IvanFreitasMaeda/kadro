@@ -34,6 +34,7 @@ Macs com processador Intel não são suportados. Depois de baixar, veja [Instala
 - **Copie o texto** que aparece na captura: o Kadro reconhece o texto (OCR) e você seleciona só o trecho que quer, ou copia tudo. Também tem um atalho que copia direto o texto de uma área. Usa o OCR do próprio sistema (Vision no macOS, Windows.Media.Ocr no Windows, Tesseract no Linux), então funciona offline e não aumenta o app. Lê português e inglês.
 - Histórico na lateral: as últimas capturas aparecem em miniatura, e um clique copia de novo. Dá para salvar, abrir ou remover cada uma dali.
 - Grave a tela inteira ou uma área em **MP4** ou **GIF**. Uma barrinha mostra o tempo e o botão de parar, e fica de fora do vídeo. A gravação vai para a pasta de capturas e aparece no histórico.
+- **Som do microfone no vídeo** (Mac e Windows): ligue o microfone na barra de seleção antes de gravar (botão do microfone ou tecla `M`) e o MP4 sai com o som. O Kadro lembra a escolha para a próxima gravação. GIF não tem som.
 - **Desenhe na tela enquanto grava**: com um atalho (ou o lápis na barrinha) dá para riscar, marcar, fazer setas e retângulos por cima da área gravada, e os desenhos saem no vídeo/GIF. Fora do modo desenho os cliques passam direto para os apps. Opcionalmente os traços somem sozinhos depois de 3 segundos.
 - **Histórico da área de transferência**, como o Win+V do Windows: um atalho abre uma janelinha perto do mouse com tudo que você copiou (textos, links, imagens e arquivos), do mais novo para o mais antigo. Busque digitando, fixe os que usa sempre e escolha um para copiar de novo. Fica separado do histórico de capturas, com pasta e limites próprios (padrão: últimos 100 itens por 30 dias). Ignora o que gerenciadores de senha marcam como sigiloso.
 - Atalhos, pasta de capturas e tamanho dos históricos configuráveis em Preferências.
@@ -80,6 +81,7 @@ Na gravação:
 | --- | --- |
 | Arrastar | Escolher a área (ou `F` para a tela inteira) |
 | `V` · `G` | Vídeo MP4 · GIF animado |
+| `M` | Ligar/desligar o som do microfone (MP4, Mac e Windows) |
 | `Enter` ou duplo clique | Começar a gravar |
 | `⌘ ⇧ 9` / `Ctrl Shift 9`, ou clique no ícone do Kadro | Parar e salvar |
 | `⌘ ⇧ D` / `Ctrl Shift D`, ou o lápis na barrinha | Ligar/desligar o modo desenho |
@@ -99,6 +101,8 @@ No modo desenho:
 O atalho do modo desenho só existe durante a gravação, então não atrapalha outros apps no resto do tempo. Os desenhos ficam numa janela transparente por cima da área gravada e somem quando a gravação termina.
 
 O botão de lixeira na barrinha descarta a gravação (clique duas vezes). O MP4 sai em 30 quadros por segundo, na resolução da tela (até 4K). O GIF sai em 15 quadros por segundo e no tamanho "normal" da tela (sem o dobro do Retina), com no máximo 1280 px de largura, para não ficar pesado.
+
+O microfone é escolhido em **Preferências… > Gravação** (por padrão, o microfone padrão do sistema; se o escolhido estiver desconectado, o Kadro usa o padrão). O som sai em AAC dentro do MP4. No Mac, a primeira gravação com o microfone ligado pede a permissão de **Microfone**. Se o microfone não puder ser usado (sem permissão, desconectado), o vídeo é gravado sem som e o ícone do microfone aparece riscado em vermelho na barrinha. No Linux o som ainda não é gravado.
 
 As capturas são salvas em `Imagens/Kadro` por padrão. Dá para trocar a pasta em **Preferências…**.
 
@@ -240,7 +244,7 @@ Estrutura:
 - `src-tauri/src/updater.rs`: procura, baixa e instala atualizações (GitHub Releases, `latest.json`).
 - `src-tauri/src/shortcuts.rs`: atalhos globais configuráveis.
 - `src-tauri/src/history.rs`: histórico de capturas (imagem ou gravação, e miniatura em disco).
-- `src-tauri/src/record/`: gravação de tela. `macos.rs` usa ScreenCaptureKit + AVAssetWriter, `windows.rs` usa Windows Graphics Capture + Media Foundation (os dois codificam H.264 com o codificador do próprio sistema), `linux.rs` lê a tela pelo X11 (MIT-SHM) ou pelo portal + PipeWire no Wayland e `mp4.rs` codifica com OpenH264, `gif.rs` monta o GIF.
+- `src-tauri/src/record/`: gravação de tela. `macos.rs` usa ScreenCaptureKit + AVAssetWriter, `windows.rs` usa Windows Graphics Capture + Media Foundation (os dois codificam H.264 com o codificador do próprio sistema), `linux.rs` lê a tela pelo X11 (MIT-SHM) ou pelo portal + PipeWire no Wayland e `mp4.rs` codifica com OpenH264, `gif.rs` monta o GIF. `mic_macos.rs` (AVCaptureSession) e `mic_windows.rs` (WASAPI) listam e leem o microfone, codificado em AAC pelo próprio sistema.
 - `src-tauri/src/fileclip.rs`: copia um arquivo (a gravação) para a área de transferência.
 - `src-tauri/src/gallery.rs`: janela lateral do histórico.
 - `src-tauri/src/clipboard/`: histórico da área de transferência. `mod.rs` vigia o contador de mudanças do sistema (sem abrir a área de transferência), guarda os itens e aplica os limites; `popup.rs` abre a janelinha; `macos.rs` e `windows.rs` cuidam do que é de cada sistema (itens sigilosos, voltar ao app anterior e colar).

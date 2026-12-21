@@ -44,6 +44,8 @@ declare global {
       /** Opened by the "copy text" shortcut: the text of the area is copied right away. */
       ocr?: boolean;
       format?: Format;
+      /** Microphone on in the last recording; `null` where it can't be recorded. */
+      mic?: boolean | null;
     };
   }
 }
@@ -56,8 +58,11 @@ const {
   record: recordMode = false,
   ocr: quickText = false,
   format: startFormat = "mp4",
+  mic: startMic = null,
 } = window.__KADRO__ ?? { monitor: 0, nonce: 0, full: false };
 let format: Format = startFormat;
+/** Record the microphone with an MP4; `null` where the system can't. */
+let mic: boolean | null = startMic;
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const shot = $<HTMLImageElement>("shot");
@@ -74,6 +79,7 @@ const ink = $<HTMLCanvasElement>("ink");
 const inkCtx = ink.getContext("2d")!;
 const textEdit = $<HTMLTextAreaElement>("text-edit");
 const ocrEl = $("ocr");
+const micBtn = $<HTMLButtonElement>("mic");
 
 const TOOL_KEYS: Record<string, Tool> = {
   p: "pen",
@@ -875,13 +881,38 @@ function setFormat(f: Format) {
     b.classList.toggle("active", b.dataset.format === f);
     b.setAttribute("aria-checked", String(b.dataset.format === f));
   });
+  updateMic();
+}
+
+function setMic(on: boolean) {
+  if (mic === null || format === "gif") return;
+  mic = on;
+  updateMic();
+}
+
+/** The microphone button: on or off, and off for GIFs, which have no sound. */
+function updateMic() {
+  micBtn.hidden = mic === null;
+  if (mic === null) return;
+  const gif = format === "gif";
+  const on = mic && !gif;
+  micBtn.disabled = gif;
+  micBtn.classList.toggle("active", on);
+  micBtn.setAttribute("aria-checked", String(on));
+  const tip = gif
+    ? "GIF não tem som"
+    : on
+      ? "Microfone ligado: o vídeo terá som (M)"
+      : "Microfone desligado (M)";
+  micBtn.dataset.tip = tip;
+  micBtn.setAttribute("aria-label", tip);
 }
 
 async function startRecording() {
   if (!sel) return;
   busy = true;
   try {
-    await invoke("start_recording", { rect: toImageRect(sel), format });
+    await invoke("start_recording", { rect: toImageRect(sel), format, mic });
   } catch (err) {
     showToast(`Erro: ${err}`);
     busy = false;
@@ -1038,6 +1069,9 @@ function onKeyDown(e: KeyboardEvent) {
     } else if (!mod && (key === "v" || key === "g")) {
       e.preventDefault();
       setFormat(key === "g" ? "gif" : "mp4");
+    } else if (!mod && key === "m") {
+      e.preventDefault();
+      setMic(!mic);
     }
   } else if (quickText) {
     if (key === "f" || (mod && key === "a")) {
@@ -1109,6 +1143,7 @@ async function init() {
   toolbar.addEventListener("click", (e) => {
     const btn = (e.target as HTMLElement).closest("button");
     if (btn?.dataset.format) setFormat(btn.dataset.format as Format);
+    else if (btn && "mic" in btn.dataset) setMic(!mic);
     else if (btn?.dataset.action) void run(btn.dataset.action);
   });
   tools.addEventListener("click", onToolsClick);

@@ -67,6 +67,20 @@ function begin(elapsed: number) {
   void emitTo("draw", "draw-hello");
   tick();
   timer = window.setInterval(tick, 250);
+  void showMic();
+}
+
+/** A microphone next to the format when the video records sound; crossed out in red
+ * when the microphone was on but couldn't be opened. */
+async function showMic() {
+  const on = await invoke<boolean | null>("recording_mic");
+  const el = $("mic");
+  if (on === null) return;
+  el.hidden = false;
+  el.classList.toggle("off", !on);
+  el.title = on
+    ? "Gravando o som do microfone"
+    : "Não foi possível usar o microfone: o vídeo ficará sem som";
 }
 
 async function stop(discard: boolean) {
