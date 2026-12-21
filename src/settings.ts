@@ -43,6 +43,30 @@ const historyEl = document.getElementById("history-limit") as HTMLSelectElement;
 const clipLimitEl = document.getElementById("clip-limit") as HTMLSelectElement;
 const clipDaysEl = document.getElementById("clip-days") as HTMLSelectElement;
 const clipClearEl = document.getElementById("clip-clear") as HTMLButtonElement;
+const micEl = document.getElementById("mic-device") as HTMLSelectElement;
+
+type Mics = { devices: { id: string; name: string }[]; selected: string | null };
+
+/** The microphone list, read again each time Preferences gets the focus, since
+ * microphones come and go. Hidden where recordings have no sound (Linux). */
+async function loadMics() {
+  const mics = await invoke<Mics | null>("list_mics");
+  if (!mics) return;
+  document.getElementById("recording")!.hidden = false;
+  micEl.length = 1;
+  for (const d of mics.devices) micEl.add(new Option(d.name, d.id));
+  const selected = mics.selected ?? "";
+  if (selected && !mics.devices.some((d) => d.id === selected)) {
+    micEl.add(new Option("Microfone escolhido (desconectado)", selected));
+  }
+  micEl.value = selected;
+}
+
+micEl.addEventListener("change", () => {
+  void invoke("set_mic_device", { id: micEl.value || null });
+});
+window.addEventListener("focus", () => void loadMics());
+void loadMics();
 const DEFAULT_HINT = status.innerHTML;
 
 /** Builds an accelerator from a key press, or null if it isn't a usable shortcut yet. */

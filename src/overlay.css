@@ -272,6 +272,9 @@ body:not(.record) .rec-only { display: none !important; }
   color: rgba(244, 244, 246, 0.7);
 }
 .bar .segmented button.active { background: rgba(255, 255, 255, 0.2); color: var(--bar-fg); }
+.bar button.mic-btn[hidden] { display: none; }
+.bar button.mic-btn.active .mic-slash { display: none; }
+.bar button.mic-btn:not(.active) { color: rgba(244, 244, 246, 0.7); }
 .bar button.record-btn {
   width: auto;
   margin-left: 4px;

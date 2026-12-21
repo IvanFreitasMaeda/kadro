@@ -5,5 +5,8 @@
   <!-- Menu bar app: no Dock icon, no app menu. -->
   <key>LSUIElement</key>
   <true/>
+  <!-- Shown when a recording asks to use the microphone. -->
+  <key>NSMicrophoneUsageDescription</key>
+  <string>O Kadro grava o som do microfone junto com o vídeo quando você liga o microfone na gravação.</string>
 </dict>
 </plist>

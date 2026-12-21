@@ -1,9 +1,10 @@
 //! Windows backend: Windows Graphics Capture grabs the monitor and Media Foundation
 //! encodes H.264 (both through the `windows-capture` crate). The control bar is
-//! hidden from the capture with `WDA_EXCLUDEFROMCAPTURE`.
+//! hidden from the capture with `WDA_EXCLUDEFROMCAPTURE`. The microphone, when on,
+//! comes from WASAPI (`mic_windows.rs`) and is encoded to AAC in the same file.
 
 use std::{
-    sync::Arc,
+    sync::{Arc, OnceLock},
     time::{Duration, Instant},
 };
 
@@ -31,7 +32,10 @@ use windows_capture::{
     },
 };
 
-use super::{Backend, Feed, Format, Target};
+use super::{
+    mic_windows::{self, Mic},
+    Backend, Feed, Format, Target,
+};
 
 /// Keeps a window (the recording bar) out of screen captures and recordings.
 pub fn exclude_from_capture(window: &tauri::WebviewWindow) {
@@ -61,6 +65,8 @@ struct Flags {
     size: (u32, u32),
     fps: u32,
     format: Format,
+    /// The microphone is open: the file gets an audio track.
+    audio: bool,
     path: std::path::PathBuf,
     feed: Arc<Feed>,
 }
@@ -95,7 +101,12 @@ impl GraphicsCaptureApiHandler for Handler {
                             .sub_type(VideoSettingsSubType::H264)
                             .bitrate(bitrate)
                             .frame_rate(f.fps),
-                        AudioSettingsBuilder::default().disabled(true),
+                        AudioSettingsBuilder::new()
+                            .sample_rate(mic_windows::SAMPLE_RATE)
+                            .channel_count(mic_windows::CHANNELS as u32)
+                            .bit_per_sample(mic_windows::BITS as u32)
+                            .bitrate(128_000)
+                            .disabled(!f.audio),
                         ContainerSettingsBuilder::default(),
                         &f.path,
                     )
@@ -178,12 +189,32 @@ fn bottom_up(data: &[u8], w: u32, h: u32) -> Vec<u8> {
     out
 }
 
+impl Handler {
+    /// Sends microphone sound to the file, from the first video frame on, so both
+    /// tracks start together.
+    fn on_audio(&mut self, pcm: &[u8]) {
+        if self.first.is_none() {
+            return;
+        }
+        if let Some(encoder) = self.encoder.as_mut() {
+            if let Err(err) = encoder.send_audio_buffer(pcm, 0) {
+                log::warn!("audio: {err}");
+            }
+        }
+    }
+}
+
 struct WinBackend {
     control: CaptureControl<Handler, String>,
+    mic: Option<Mic>,
 }
 
 impl Backend for WinBackend {
-    fn stop(self: Box<Self>) -> Result<(), String> {
+    fn stop(mut self: Box<Self>) -> Result<(), String> {
+        // No more sound once the video stops.
+        if let Some(mut mic) = self.mic.take() {
+            mic.stop();
+        }
         let handler = self.control.callback();
         let stopped = self.control.stop().map_err(|e| e.to_string());
         let mut handler = handler.lock();
@@ -202,6 +233,10 @@ impl Backend for WinBackend {
             encoder.finish().map_err(|e| e.to_string())?;
         }
         stopped
+    }
+
+    fn audio(&self) -> bool {
+        self.mic.is_some()
     }
 }
 
@@ -225,8 +260,39 @@ pub fn start(target: &Target, feed: Arc<Feed>) -> Result<Box<dyn Backend>, Strin
         size: target.size,
         fps: target.fps,
         format: target.format,
+        audio: false,
         path: target.path.clone(),
         feed,
+    };
+
+    // The microphone opens first: the encoder needs to know if there is sound.
+    // Until the capture exists, its sound goes nowhere.
+    type ToFile = Box<dyn Fn(&[u8]) + Send + Sync>;
+    let to_file = Arc::new(OnceLock::<ToFile>::new());
+    let mic = match target.mic {
+        true => {
+            let to_file = to_file.clone();
+            match Mic::start(
+                target.mic_device.clone(),
+                Box::new(move |pcm| {
+                    if let Some(send) = to_file.get() {
+                        send(pcm);
+                    }
+                }),
+            ) {
+                Ok(mic) => Some(mic),
+                Err(err) => {
+                    // Record anyway, without sound, rather than not at all.
+                    log::warn!("microphone unavailable, recording without sound: {err}");
+                    None
+                }
+            }
+        }
+        false => None,
+    };
+    let flags = Flags {
+        audio: mic.is_some(),
+        ..flags
     };
 
     let supported = |check: Result<bool, _>| check.unwrap_or(false);
@@ -256,5 +322,9 @@ pub fn start(target: &Target, feed: Arc<Feed>) -> Result<Box<dyn Backend>, Strin
         flags,
     );
     let control = Handler::start_free_threaded(settings).map_err(|e| e.to_string())?;
-    Ok(Box::new(WinBackend { control }))
+    if mic.is_some() {
+        let handler = control.callback();
+        let _ = to_file.set(Box::new(move |pcm| handler.lock().on_audio(pcm)));
+    }
+    Ok(Box::new(WinBackend { control, mic }))
 }

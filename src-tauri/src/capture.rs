@@ -192,12 +192,17 @@ fn open_overlays(app: &AppHandle, mode: Mode) -> Result<(), String> {
         // overlay used to grab it as it loaded, so the last one to load won, often on
         // the other monitor, and on macOS the first click only activated the window.
         let init = format!(
-            "window.__KADRO__ = {{ monitor: {i}, nonce: {nonce}, full: {}, focus: {under_cursor}, record: {}, ocr: {}, qr: {}, format: \"{}\" }};",
+            "window.__KADRO__ = {{ monitor: {i}, nonce: {nonce}, full: {}, focus: {under_cursor}, record: {}, ocr: {}, qr: {}, format: \"{}\", mic: {} }};",
             mode == Mode::Full && under_cursor,
             mode == Mode::Record,
             mode == Mode::Text,
             mode == Mode::Qr,
             crate::record::last_format(app).ext(),
+            // `null` where recording the microphone isn't supported (Linux).
+            match crate::record::MIC_SUPPORTED {
+                true => crate::record::last_mic(app).to_string(),
+                false => "null".to_string(),
+            },
         );
         let builder = WebviewWindowBuilder::new(
             app,

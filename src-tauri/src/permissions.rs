@@ -70,6 +70,10 @@ pub fn reset_after_update(app: &AppHandle) {
     if !unsafe { CGPreflightScreenCaptureAccess() } {
         tcc_reset(app, "ScreenCapture");
     }
+    // The same goes for the microphone, for people who record with it.
+    if cfg.record_mic && crate::record::mic_macos::denied() {
+        tcc_reset(app, "Microphone");
+    }
     cfg.last_version = Some(current);
     if let Err(err) = config::store(app, &cfg) {
         log::warn!("could not save config: {err}");
