@@ -74,6 +74,8 @@ pub fn run() {
             record::stop_recording,
             record::recording_elapsed,
             record::recording_mic,
+            record::list_mics,
+            record::set_mic_device,
             record::draw::set_drawing,
             record::draw::drawing,
             record::draw::fit_bar,

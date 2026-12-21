@@ -402,11 +402,14 @@ pub fn start(target: &Target, feed: Arc<Feed>) -> Result<Box<dyn Backend>, Strin
         let mic = match target.mic && target.format == Format::Mp4 {
             true => {
                 let to_file = to_file.clone();
-                match Mic::open(Box::new(move |sample| {
-                    if let Some(output) = to_file.get() {
-                        output.0.on_audio(sample);
-                    }
-                })) {
+                match Mic::open(
+                    target.mic_device.as_deref(),
+                    Box::new(move |sample| {
+                        if let Some(output) = to_file.get() {
+                            output.0.on_audio(sample);
+                        }
+                    }),
+                ) {
                     Ok(mic) => Some(mic),
                     Err(err) => {
                         // Record anyway, without sound, rather than not at all.

@@ -1,4 +1,5 @@
-//! Microphone capture on macOS: an AVCaptureSession with the default audio input.
+//! Microphone capture on macOS: an AVCaptureSession with the audio input picked in
+//! Preferences, or the default one.
 //! Its sample buffers go straight to an AVAssetWriter audio input, which encodes
 //! them to AAC with the system's encoder.
 
@@ -135,6 +136,21 @@ fn authorized() -> bool {
     }
 }
 
+/// The connected microphones: unique id and name.
+pub fn list() -> Vec<(String, String)> {
+    let Some(audio) = (unsafe { AVMediaTypeAudio }) else {
+        return Vec::new();
+    };
+    // The discovery session would need a different device type list per macOS
+    // version to see every input; this lists them all.
+    #[allow(deprecated)]
+    let devices = unsafe { AVCaptureDevice::devicesWithMediaType(audio) };
+    devices
+        .iter()
+        .map(|d| unsafe { (d.uniqueID().to_string(), d.localizedName().to_string()) })
+        .collect()
+}
+
 pub struct Mic {
     session: Retained<AVCaptureSession>,
     output: Retained<AVCaptureAudioDataOutput>,
@@ -149,14 +165,23 @@ unsafe impl Send for Mic {}
 impl Mic {
     /// Sets up the default microphone, without starting it. Fails when there is no
     /// microphone or Kadro may not use it (System Settings > Privacy > Microphone).
-    pub fn open(sink: Sink) -> Result<Mic, String> {
+    pub fn open(id: Option<&str>, sink: Sink) -> Result<Mic, String> {
         if !authorized() {
             return Err("sem permissão para usar o microfone".into());
         }
         let missing = || "AVFoundation incompleto".to_string();
         unsafe {
             let audio = AVMediaTypeAudio.ok_or_else(missing)?;
-            let device = AVCaptureDevice::defaultDeviceWithMediaType(audio)
+            // The one picked in Preferences, or the default if it isn't connected.
+            let picked = id.and_then(|id| {
+                let device = AVCaptureDevice::deviceWithUniqueID(&NSString::from_str(id));
+                if device.is_none() {
+                    log::warn!("microphone {id} not found, using the default one");
+                }
+                device
+            });
+            let device = picked
+                .or_else(|| AVCaptureDevice::defaultDeviceWithMediaType(audio))
                 .ok_or("nenhum microfone encontrado")?;
             let input = AVCaptureDeviceInput::deviceInputWithDevice_error(&device)
                 .map_err(|e| e.localizedDescription().to_string())?;

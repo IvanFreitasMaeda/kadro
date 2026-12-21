@@ -272,11 +272,14 @@ pub fn start(target: &Target, feed: Arc<Feed>) -> Result<Box<dyn Backend>, Strin
     let mic = match target.mic {
         true => {
             let to_file = to_file.clone();
-            match Mic::start(Box::new(move |pcm| {
-                if let Some(send) = to_file.get() {
-                    send(pcm);
-                }
-            })) {
+            match Mic::start(
+                target.mic_device.clone(),
+                Box::new(move |pcm| {
+                    if let Some(send) = to_file.get() {
+                        send(pcm);
+                    }
+                }),
+            ) {
                 Ok(mic) => Some(mic),
                 Err(err) => {
                     // Record anyway, without sound, rather than not at all.

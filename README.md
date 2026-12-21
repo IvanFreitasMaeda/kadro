@@ -102,7 +102,7 @@ O atalho do modo desenho só existe durante a gravação, então não atrapalha 
 
 O botão de lixeira na barrinha descarta a gravação (clique duas vezes). O MP4 sai em 30 quadros por segundo, na resolução da tela (até 4K). O GIF sai em 15 quadros por segundo e no tamanho "normal" da tela (sem o dobro do Retina), com no máximo 1280 px de largura, para não ficar pesado.
 
-O som do microfone usa o microfone padrão do sistema (troque em Ajustes do Sistema > Som no Mac, ou em Configurações > Sistema > Som no Windows) e sai em AAC dentro do MP4. No Mac, a primeira gravação com o microfone ligado pede a permissão de **Microfone**. Se o microfone não puder ser usado (sem permissão, desconectado), o vídeo é gravado sem som e o ícone do microfone aparece riscado em vermelho na barrinha. No Linux o som ainda não é gravado.
+O microfone é escolhido em **Preferências… > Gravação** (por padrão, o microfone padrão do sistema; se o escolhido estiver desconectado, o Kadro usa o padrão). O som sai em AAC dentro do MP4. No Mac, a primeira gravação com o microfone ligado pede a permissão de **Microfone**. Se o microfone não puder ser usado (sem permissão, desconectado), o vídeo é gravado sem som e o ícone do microfone aparece riscado em vermelho na barrinha. No Linux o som ainda não é gravado.
 
 As capturas são salvas em `Imagens/Kadro` por padrão. Dá para trocar a pasta em **Preferências…**.
 
@@ -244,7 +244,7 @@ Estrutura:
 - `src-tauri/src/updater.rs`: procura, baixa e instala atualizações (GitHub Releases, `latest.json`).
 - `src-tauri/src/shortcuts.rs`: atalhos globais configuráveis.
 - `src-tauri/src/history.rs`: histórico de capturas (imagem ou gravação, e miniatura em disco).
-- `src-tauri/src/record/`: gravação de tela. `macos.rs` usa ScreenCaptureKit + AVAssetWriter, `windows.rs` usa Windows Graphics Capture + Media Foundation (os dois codificam H.264 com o codificador do próprio sistema), `linux.rs` lê a tela pelo X11 (MIT-SHM) ou pelo portal + PipeWire no Wayland e `mp4.rs` codifica com OpenH264, `gif.rs` monta o GIF. `mic_macos.rs` (AVCaptureSession) e `mic_windows.rs` (WASAPI) leem o microfone, codificado em AAC pelo próprio sistema.
+- `src-tauri/src/record/`: gravação de tela. `macos.rs` usa ScreenCaptureKit + AVAssetWriter, `windows.rs` usa Windows Graphics Capture + Media Foundation (os dois codificam H.264 com o codificador do próprio sistema), `linux.rs` lê a tela pelo X11 (MIT-SHM) ou pelo portal + PipeWire no Wayland e `mp4.rs` codifica com OpenH264, `gif.rs` monta o GIF. `mic_macos.rs` (AVCaptureSession) e `mic_windows.rs` (WASAPI) listam e leem o microfone, codificado em AAC pelo próprio sistema.
 - `src-tauri/src/fileclip.rs`: copia um arquivo (a gravação) para a área de transferência.
 - `src-tauri/src/gallery.rs`: janela lateral do histórico.
 - `src-tauri/src/clipboard/`: histórico da área de transferência. `mod.rs` vigia o contador de mudanças do sistema (sem abrir a área de transferência), guarda os itens e aplica os limites; `popup.rs` abre a janelinha; `macos.rs` e `windows.rs` cuidam do que é de cada sistema (itens sigilosos, voltar ao app anterior e colar).

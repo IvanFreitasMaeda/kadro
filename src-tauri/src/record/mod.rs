@@ -108,6 +108,9 @@ pub struct Target {
     /// Record the default microphone along with the video (MP4 only).
     #[allow(dead_code)]
     pub mic: bool,
+    /// The microphone picked in Preferences; `None` is the system's default.
+    #[allow(dead_code)]
+    pub mic_device: Option<String>,
     pub path: PathBuf,
 }
 
@@ -369,6 +372,13 @@ fn prepare(
         },
         format,
         mic: mic && MIC_SUPPORTED && format == Format::Mp4,
+        mic_device: app
+            .state::<config::ConfigState>()
+            .0
+            .lock()
+            .unwrap()
+            .record_mic_device
+            .clone(),
         path,
     })
 }
@@ -689,6 +699,57 @@ pub fn recording_elapsed(app: AppHandle) -> Option<u64> {
         Phase::Recording(active) => Some(active.started.elapsed().as_millis() as u64),
         _ => None,
     }
+}
+
+#[derive(Serialize)]
+pub struct MicChoice {
+    id: String,
+    name: String,
+}
+
+#[derive(Serialize)]
+pub struct Mics {
+    /// The connected microphones.
+    devices: Vec<MicChoice>,
+    /// The one picked, or `None` for the system's default.
+    selected: Option<String>,
+}
+
+/// For Preferences: the microphones to pick from. `None` where sound isn't recorded.
+#[tauri::command]
+pub async fn list_mics(app: AppHandle) -> Option<Mics> {
+    #[cfg(target_os = "macos")]
+    let devices = mic_macos::list();
+    #[cfg(target_os = "windows")]
+    let devices = mic_windows::list();
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    let devices: Vec<(String, String)> = Vec::new();
+    if !MIC_SUPPORTED {
+        return None;
+    }
+    let selected = app
+        .state::<config::ConfigState>()
+        .0
+        .lock()
+        .unwrap()
+        .record_mic_device
+        .clone();
+    Some(Mics {
+        devices: devices
+            .into_iter()
+            .map(|(id, name)| MicChoice { id, name })
+            .collect(),
+        selected,
+    })
+}
+
+/// Saves the microphone to record; `None` follows the system's default.
+#[tauri::command]
+pub fn set_mic_device(app: AppHandle, id: Option<String>) -> Result<(), String> {
+    let state = app.state::<config::ConfigState>();
+    let mut config = state.0.lock().unwrap();
+    config.record_mic_device = id.filter(|id| !id.is_empty());
+    config::store(&app, &config)
 }
 
 /// For the bar: `None` if the microphone is off, otherwise whether it is recorded
