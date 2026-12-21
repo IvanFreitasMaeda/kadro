@@ -16,6 +16,8 @@ pub const DEFAULT_GALLERY: &str = "CommandOrControl+Shift+0";
 pub const DEFAULT_RECORD: &str = "CommandOrControl+Shift+9";
 /// Copy the text in an area (OCR).
 pub const DEFAULT_TEXT: &str = "CommandOrControl+Shift+8";
+/// Read a QR code in an area.
+pub const DEFAULT_QR: &str = "CommandOrControl+Shift+7";
 /// Clipboard history, like Windows' Win+V.
 pub const DEFAULT_CLIPBOARD: &str = "CommandOrControl+Shift+V";
 /// Draw on the screen while recording. Only registered during a recording, so it
@@ -30,16 +32,18 @@ pub enum Kind {
     Gallery,
     Record,
     Text,
+    Qr,
     Clipboard,
     Draw,
 }
 
-pub const ALL: [Kind; 7] = [
+pub const ALL: [Kind; 8] = [
     Kind::Area,
     Kind::Full,
     Kind::Gallery,
     Kind::Record,
     Kind::Text,
+    Kind::Qr,
     Kind::Clipboard,
     Kind::Draw,
 ];
@@ -54,6 +58,7 @@ pub fn current(app: &AppHandle, kind: Kind) -> String {
         Kind::Gallery => config.shortcut_gallery.clone(),
         Kind::Record => config.shortcut_record.clone(),
         Kind::Text => config.shortcut_text.clone(),
+        Kind::Qr => config.shortcut_qr.clone(),
         Kind::Clipboard => config.shortcut_clipboard.clone(),
         Kind::Draw => config.shortcut_draw.clone(),
     }
@@ -67,6 +72,7 @@ fn default(kind: Kind) -> &'static str {
         Kind::Gallery => DEFAULT_GALLERY,
         Kind::Record => DEFAULT_RECORD,
         Kind::Text => DEFAULT_TEXT,
+        Kind::Qr => DEFAULT_QR,
         Kind::Clipboard => DEFAULT_CLIPBOARD,
         Kind::Draw => DEFAULT_DRAW,
     }
@@ -109,6 +115,7 @@ pub fn run(app: &AppHandle, kind: Kind) {
         Kind::Record => record::toggle(app),
         Kind::Full => capture::start(app, true),
         Kind::Text => capture::start_text(app),
+        Kind::Qr => capture::start_qr(app),
         Kind::Clipboard => clipboard::toggle(app),
         Kind::Draw => record::draw::toggle(app),
         Kind::Area => capture::start(app, false),
@@ -116,7 +123,7 @@ pub fn run(app: &AppHandle, kind: Kind) {
 }
 
 /// The action named on the command line (`kadro --area`, `--full`, `--record`,
-/// `--text`, `--gallery`, `--clipboard`, `--draw`), if any. Lets the shortcuts be set
+/// `--text`, `--qr`, `--gallery`, `--clipboard`, `--draw`), if any. Lets the shortcuts be set
 /// in the system's own settings where Kadro can't register them (Wayland without the
 /// shortcuts portal), or from scripts.
 pub fn kind_from_args<S: AsRef<str>>(args: &[S]) -> Option<Kind> {
@@ -125,6 +132,7 @@ pub fn kind_from_args<S: AsRef<str>>(args: &[S]) -> Option<Kind> {
         "--full" => Some(Kind::Full),
         "--record" => Some(Kind::Record),
         "--text" | "--ocr" => Some(Kind::Text),
+        "--qr" => Some(Kind::Qr),
         "--gallery" | "--history" => Some(Kind::Gallery),
         "--clipboard" => Some(Kind::Clipboard),
         "--draw" => Some(Kind::Draw),
@@ -227,6 +235,7 @@ pub fn set(app: &AppHandle, kind: Kind, accelerator: Option<String>) -> Result<S
             Kind::Gallery => config.shortcut_gallery = value,
             Kind::Record => config.shortcut_record = value,
             Kind::Text => config.shortcut_text = value,
+            Kind::Qr => config.shortcut_qr = value,
             Kind::Clipboard => config.shortcut_clipboard = value,
             Kind::Draw => config.shortcut_draw = value,
         }

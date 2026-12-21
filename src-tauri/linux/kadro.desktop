@@ -8,9 +8,9 @@ Exec={{exec}}
 Icon={{icon}}
 Terminal=false
 Categories={{categories}}
-Keywords=screenshot;screen;capture;captura;print;record;gravar;gif;mp4;ocr;clipboard;
+Keywords=screenshot;screen;capture;captura;print;record;gravar;gif;mp4;ocr;qr;qrcode;clipboard;
 StartupWMClass={{exec}}
-Actions=area;full;record;text;gallery;clipboard;
+Actions=area;full;record;text;qr;gallery;clipboard;
 
 [Desktop Action area]
 Name=Capturar área
@@ -27,6 +27,10 @@ Exec={{exec}} --record
 [Desktop Action text]
 Name=Copiar texto de uma área
 Exec={{exec}} --text
+
+[Desktop Action qr]
+Name=Ler QR code de uma área
+Exec={{exec}} --qr
 
 [Desktop Action gallery]
 Name=Histórico de capturas

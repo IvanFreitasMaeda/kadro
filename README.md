@@ -32,6 +32,7 @@ Macs com processador Intel não são suportados. Depois de baixar, veja [Instala
 - **Pesquise com o Google**: a área selecionada (com as anotações) abre no Google Lens, no seu navegador, para achar imagens parecidas, produtos ou traduzir o que aparece nela.
 - **Imprima** a captura: abre uma prévia de como fica no papel, com os botões **Imprimir…** (diálogo de impressão do sistema) e **Salvar como PDF…**.
 - **Copie o texto** que aparece na captura: o Kadro reconhece o texto (OCR) e você seleciona só o trecho que quer, ou copia tudo. Também tem um atalho que copia direto o texto de uma área. Usa o OCR do próprio sistema (Vision no macOS, Windows.Media.Ocr no Windows, Tesseract no Linux), então funciona offline e não aumenta o app. Lê português e inglês.
+- **Leia QR codes** da captura: aperte `Q` (ou o botão de QR na barra de ferramentas) e o Kadro mostra o conteúdo de cada código da área, com botões para copiar e para abrir o link no navegador. Também tem um atalho que já abre a seleção pronta para ler um QR code. A leitura é feita no próprio app (biblioteca rqrr, em Rust), igual no macOS, Windows e Linux, sem internet e sem instalar nada.
 - Histórico na lateral: as últimas capturas aparecem em miniatura, e um clique copia de novo. Dá para salvar, abrir ou remover cada uma dali.
 - Grave a tela inteira ou uma área em **MP4** ou **GIF**. Uma barrinha mostra o tempo e o botão de parar, e fica de fora do vídeo. A gravação vai para a pasta de capturas e aparece no histórico.
 - **Desenhe na tela enquanto grava**: com um atalho (ou o lápis na barrinha) dá para riscar, marcar, fazer setas e retângulos por cima da área gravada, e os desenhos saem no vídeo/GIF. Fora do modo desenho os cliques passam direto para os apps. Opcionalmente os traços somem sozinhos depois de 3 segundos.
@@ -49,6 +50,7 @@ Macs com processador Intel não são suportados. Depois de baixar, veja [Instala
 | Abrir/fechar o histórico | `⌘ ⇧ 0` | `Ctrl Shift 0` |
 | Gravar a tela / parar a gravação | `⌘ ⇧ 9` | `Ctrl Shift 9` |
 | Copiar o texto de uma área (OCR) | `⌘ ⇧ 8` | `Ctrl Shift 8` |
+| Ler QR code de uma área | `⌘ ⇧ 7` | `Ctrl Shift 7` |
 | Histórico da área de transferência | `⌘ ⇧ V` | `Ctrl Shift V` |
 
 Dá para trocar os atalhos em **Preferências…**, no menu do ícone: clique no atalho e pressione a nova combinação. No Linux com Wayland, veja [Atalhos no Wayland](#atalhos-no-wayland).
@@ -66,9 +68,13 @@ Dentro da captura:
 | `Esc` ou clique direito | Cancelar |
 | `P` `M` `B` `L` `A` `R` `E` `T` | Lápis, marca-texto, desfoque, linha, seta, retângulo, elipse, texto (de novo para soltar) |
 | `Shift` enquanto desenha | Trava o ângulo da linha/seta, faz quadrado ou círculo |
+| `O` | Selecionar e copiar texto (OCR) |
+| `Q` | Ler QR code |
 | `Ctrl/⌘ Z` · `Ctrl/⌘ Shift Z` | Desfazer · refazer |
 
 No texto, `Enter` confirma e `Shift Enter` quebra a linha.
+
+Com `Q`, os QR codes encontrados ficam contornados na captura e listados embaixo da seleção. `Copiar` copia o conteúdo (`Enter` copia o primeiro) e `Abrir link` abre no navegador quando o conteúdo é um endereço `http`/`https`; outros conteúdos (Wi-Fi, texto, contatos) só são copiados. `Esc` fecha a lista.
 
 Para copiar texto da captura, aperte `O` (ou o botão de texto na barra de ferramentas). As palavras reconhecidas ficam destacadas: clique numa palavra ou arraste para selecionar um trecho, dê duplo clique para pegar a linha inteira e `Ctrl/⌘ A` para pegar tudo. `Enter` ou `Ctrl/⌘ C` copia a seleção (ou todo o texto, se nada estiver selecionado). `Esc` desfaz a seleção e, de novo, volta para a captura. No Windows, o OCR usa os idiomas instalados no sistema (Configurações > Hora e idioma > Idioma).
 
@@ -169,6 +175,7 @@ No Wayland os apps não podem registrar atalhos globais por conta própria. O Ka
 | Abrir/fechar o histórico | `kadro --gallery` |
 | Gravar / parar | `kadro --record` |
 | Copiar texto de uma área | `kadro --text` |
+| Ler QR code de uma área | `kadro --qr` |
 | Histórico da área de transferência | `kadro --clipboard` |
 
 No GNOME: **Configurações → Teclado → Atalhos de teclado → Ver e personalizar → Atalhos personalizados**. No sway: `bindsym Ctrl+Shift+2 exec kadro --area` no `~/.config/sway/config`. Esses comandos também aparecem no clique direito do ícone do Kadro no menu de aplicativos.
@@ -236,6 +243,7 @@ Estrutura:
 - `src-tauri/src/capture.rs`: captura dos monitores, janelas de seleção, recorte, copiar e salvar.
 - `src-tauri/src/share.rs`: pesquisar com o Google (envia a imagem ao Google Lens pelo navegador padrão) e imprimir (janela `print.html` com o diálogo do sistema).
 - `src-tauri/src/ocr.rs`: reconhecimento de texto com o OCR do sistema (Vision no macOS, Windows.Media.Ocr no Windows, Tesseract no Linux).
+- `src-tauri/src/qr.rs`: leitura de QR codes (rqrr, em Rust puro).
 - `src-tauri/src/tray.rs`: ícone e menu da bandeja.
 - `src-tauri/src/updater.rs`: procura, baixa e instala atualizações (GitHub Releases, `latest.json`).
 - `src-tauri/src/shortcuts.rs`: atalhos globais configuráveis.

@@ -1,6 +1,6 @@
 [package]
 name = "kadro"
-version = "1.1.0"
+version = "1.2.0"
 description = "Captura de tela rápida para macOS, Windows e Linux"
 authors = ["Ivan Freitas Maeda"]
 license = "MIT"
@@ -39,6 +39,7 @@ log = "0.4"
 # OCR uses the OS (Vision on macOS, Windows.Media.Ocr on Windows): no models bundled.
 # GIF encoding for recordings (MIT/Apache, quantizes with NeuQuant).
 gif = "0.14"
+rqrr = { version = "0.11", default-features = false }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"

@@ -21,6 +21,7 @@ pub struct TrayItems {
     gallery: MenuItem<Wry>,
     record: MenuItem<Wry>,
     text: MenuItem<Wry>,
+    qr: MenuItem<Wry>,
     clipboard: MenuItem<Wry>,
     update: MenuItem<Wry>,
 }
@@ -59,6 +60,13 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         true,
         Some(shortcuts::current(app, Kind::Text)),
     )?;
+    let qr = MenuItem::with_id(
+        app,
+        "qr",
+        "Ler QR code da tela",
+        true,
+        Some(shortcuts::current(app, Kind::Qr)),
+    )?;
     let gallery = MenuItem::with_id(
         app,
         "gallery",
@@ -87,6 +95,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             &area,
             &full,
             &text,
+            &qr,
             &record,
             &PredefinedMenuItem::separator(app)?,
             &gallery,
@@ -113,6 +122,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         gallery,
         record,
         text,
+        qr,
         clipboard,
         update,
     });
@@ -137,6 +147,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             "area" => capture::start(app, false),
             "full" => capture::start(app, true),
             "text" => capture::start_text(app),
+            "qr" => capture::start_qr(app),
             "record" => record::toggle(app),
             "gallery" => gallery::toggle(app),
             "clipboard" => clipboard::toggle(app),
@@ -196,6 +207,9 @@ pub fn refresh_accelerators(app: &AppHandle) {
     let _ = items
         .text
         .set_accelerator(Some(shortcuts::current(app, Kind::Text)));
+    let _ = items
+        .qr
+        .set_accelerator(Some(shortcuts::current(app, Kind::Qr)));
     let _ = items
         .clipboard
         .set_accelerator(Some(shortcuts::current(app, Kind::Clipboard)));
