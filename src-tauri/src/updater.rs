@@ -161,6 +161,10 @@ fn offer(app: &AppHandle, update: Update) {
     if !yes {
         return;
     }
+    if let Some(problem) = install_problem() {
+        error(app, &problem);
+        return;
+    }
     if record::is_busy(app) {
         info(
             app,
@@ -179,12 +183,62 @@ fn offer(app: &AppHandle, update: Update) {
         }
         Err(err) => {
             log::error!("update install failed: {err}");
-            error(
-                app,
-                "Não deu para instalar a atualização. Tente de novo mais tarde ou baixe a versão nova em github.com/IvanFreitasMaeda/kadro/releases.",
-            );
+            error(app, &install_failed_text(&err));
         }
     }
+}
+
+/// The message for a failed install, with the updater's own error at the end so a
+/// report from someone else's machine says what went wrong.
+fn install_failed_text(err: &tauri_plugin_updater::Error) -> String {
+    use tauri_plugin_updater::Error;
+    let reason = match err {
+        Error::AuthenticationFailed => {
+            "O macOS pediu a senha de administrador para trocar o Kadro na pasta Aplicativos, e ela não foi informada (ou este usuário não é administrador).".to_string()
+        }
+        Error::TempDirNotOnSameMountPoint | Error::PreviousAppNotRestored(_) => {
+            install_problem().unwrap_or_else(|| MOVE_TO_APPLICATIONS.to_string())
+        }
+        Error::Network(_) | Error::Reqwest(_) => {
+            "A conexão caiu durante o download. Confira a internet e tente de novo.".to_string()
+        }
+        Error::Minisign(_) | Error::Base64(_) | Error::SignatureUtf8(_) => {
+            "O arquivo baixado não passou na verificação de assinatura, então não foi instalado.".to_string()
+        }
+        _ => "Não deu para instalar a atualização.".to_string(),
+    };
+    format!(
+        "{reason}\n\nVocê também pode baixar a versão nova em github.com/IvanFreitasMaeda/kadro/releases.\n\nDetalhe: {err}"
+    )
+}
+
+const MOVE_TO_APPLICATIONS: &str = "O Kadro não está numa pasta onde possa se atualizar. Feche o Kadro, arraste-o para a pasta Aplicativos, rode no Terminal:\n\nxattr -cr /Applications/Kadro.app\n\ne abra o Kadro de novo pela pasta Aplicativos.";
+
+/// macOS: why this copy of Kadro cannot replace itself, found before downloading.
+/// The updater swaps the app bundle where it is, which fails when macOS runs the app
+/// from a read-only place: App Translocation (a quarantined app opened with "Abrir
+/// mesmo assim" without being moved by the Finder runs from a random read-only copy)
+/// or the mounted .dmg.
+#[cfg(target_os = "macos")]
+fn install_problem() -> Option<String> {
+    let exe = std::env::current_exe().ok()?;
+    let path = exe.to_string_lossy();
+    if path.contains("/AppTranslocation/") {
+        return Some(format!(
+            "O macOS está abrindo o Kadro de uma cópia temporária e só de leitura (isso acontece com apps baixados da internet que ainda não foram liberados), então ele não consegue se atualizar.\n\n{MOVE_TO_APPLICATIONS}"
+        ));
+    }
+    if path.starts_with("/Volumes/") {
+        return Some(format!(
+            "O Kadro está aberto direto do disco de instalação (.dmg), que é só de leitura.\n\n{MOVE_TO_APPLICATIONS}"
+        ));
+    }
+    None
+}
+
+#[cfg(not(target_os = "macos"))]
+fn install_problem() -> Option<String> {
+    None
 }
 
 fn shorten(text: &str, max: usize) -> String {
